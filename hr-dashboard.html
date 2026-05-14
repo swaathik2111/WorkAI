@@ -1,0 +1,1797 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>WorkAI — HR Analytics Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800;1,9..40,400&family=DM+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+/* ═══════════════════════════════════════════════
+   DESIGN TOKENS
+═══════════════════════════════════════════════ */
+:root {
+  --bg:        #F4F6FB;
+  --surface:   #FFFFFF;
+  --border:    #E4E8F1;
+  --border2:   #F0F3F9;
+  --text-1:    #0D1B2A;
+  --text-2:    #4A5568;
+  --text-3:    #94A3B8;
+  --blue:      #1A56DB;
+  --blue-lt:   #EBF0FD;
+  --blue-md:   #BFDBFE;
+  --green:     #059669;
+  --green-lt:  #ECFDF5;
+  --amber:     #D97706;
+  --amber-lt:  #FFFBEB;
+  --red:       #DC2626;
+  --red-lt:    #FEF2F2;
+  --violet:    #7C3AED;
+  --violet-lt: #F5F3FF;
+  --teal:      #0D9488;
+  --teal-lt:   #F0FDF9;
+  --shadow-sm: 0 1px 4px rgba(13,27,42,.06);
+  --shadow-md: 0 4px 20px rgba(13,27,42,.08);
+  --shadow-lg: 0 12px 48px rgba(13,27,42,.14);
+  --radius:    14px;
+  --radius-sm: 8px;
+  --nav-h:     56px;
+  --font:      'DM Sans', sans-serif;
+  --mono:      'DM Mono', monospace;
+  --transition: .2s cubic-bezier(.4,0,.2,1);
+}
+[data-theme="dark"] {
+  --bg:        #0D1117;
+  --surface:   #161B22;
+  --border:    #21262D;
+  --border2:   #1A1F26;
+  --text-1:    #F0F6FC;
+  --text-2:    #8B949E;
+  --text-3:    #484F58;
+  --blue-lt:   rgba(26,86,219,.15);
+  --blue-md:   rgba(26,86,219,.3);
+  --green-lt:  rgba(5,150,105,.15);
+  --amber-lt:  rgba(217,119,6,.15);
+  --red-lt:    rgba(220,38,38,.15);
+  --violet-lt: rgba(124,58,237,.15);
+  --teal-lt:   rgba(13,148,136,.15);
+  --shadow-sm: 0 1px 4px rgba(0,0,0,.3);
+  --shadow-md: 0 4px 20px rgba(0,0,0,.4);
+  --shadow-lg: 0 12px 48px rgba(0,0,0,.5);
+}
+
+/* ═══════════════════════════════════════════════
+   RESET & BASE
+═══════════════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text-1);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  transition: background var(--transition), color var(--transition);
+}
+button { font-family: var(--font); cursor: pointer; border: none; background: none; }
+input  { font-family: var(--font); }
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
+
+/* ═══════════════════════════════════════════════
+   LOADING OVERLAY
+═══════════════════════════════════════════════ */
+#loading-overlay {
+  position: fixed; inset: 0; z-index: 9999;
+  background: var(--surface);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 16px; transition: opacity .4s ease;
+}
+#loading-overlay.hidden { opacity: 0; pointer-events: none; }
+.loader-logo {
+  width: 48px; height: 48px; border-radius: 13px;
+  background: linear-gradient(135deg, var(--blue), #60A5FA);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 24px; box-shadow: 0 4px 16px rgba(26,86,219,.35);
+  animation: logoPulse 1.4s ease infinite;
+}
+@keyframes logoPulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.07)} }
+.loader-text { font-size: 13px; color: var(--text-3); font-weight: 500; letter-spacing: .4px; }
+.loader-bar { width: 160px; height: 3px; background: var(--border); border-radius: 10px; overflow: hidden; }
+.loader-bar-fill {
+  height: 100%; background: linear-gradient(90deg, var(--blue), #60A5FA);
+  border-radius: 10px; animation: loadFill 1.6s ease forwards;
+}
+@keyframes loadFill { from{width:0} to{width:100%} }
+
+/* ═══════════════════════════════════════════════
+   LAYOUT
+═══════════════════════════════════════════════ */
+.app { display: flex; flex-direction: column; min-height: 100vh; }
+
+/* ── NAVBAR ── */
+.navbar {
+  height: var(--nav-h); background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center;
+  padding: 0 24px; gap: 0;
+  position: sticky; top: 0; z-index: 200;
+  transition: background var(--transition), border-color var(--transition);
+}
+.nav-logo {
+  display: flex; align-items: center; gap: 9px; margin-right: 32px; text-decoration: none;
+}
+.nav-logo-mark {
+  width: 32px; height: 32px; border-radius: 9px;
+  background: linear-gradient(135deg, var(--blue), #60A5FA);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px; box-shadow: 0 2px 8px rgba(26,86,219,.28);
+  flex-shrink: 0;
+}
+.nav-logo-name {
+  font-size: 15px; font-weight: 800; color: var(--text-1); letter-spacing: -.4px;
+}
+.nav-logo-name span { color: var(--blue); }
+
+.nav-tabs { display: flex; gap: 2px; }
+.nav-tab {
+  padding: 6px 13px; border-radius: 7px; font-size: 13px;
+  font-weight: 500; color: var(--text-2);
+  transition: all var(--transition); white-space: nowrap;
+}
+.nav-tab:hover { background: var(--border2); color: var(--text-1); }
+.nav-tab.active { background: var(--blue-lt); color: var(--blue); font-weight: 600; }
+
+.nav-spacer { flex: 1; }
+.nav-right { display: flex; align-items: center; gap: 8px; }
+
+.search-wrap {
+  display: flex; align-items: center; gap: 7px;
+  padding: 7px 13px; background: var(--bg); border: 1px solid var(--border);
+  border-radius: 9px; transition: all var(--transition);
+}
+.search-wrap:focus-within { background: var(--surface); border-color: var(--blue-md); box-shadow: 0 0 0 3px rgba(26,86,219,.1); }
+.search-wrap svg { color: var(--text-3); flex-shrink: 0; }
+.search-input {
+  font-size: 13px; color: var(--text-1); background: transparent;
+  border: none; outline: none; width: 190px; font-family: var(--font);
+}
+.search-input::placeholder { color: var(--text-3); }
+
+.icon-btn {
+  width: 34px; height: 34px; border-radius: 8px; background: var(--bg);
+  border: 1px solid var(--border); display: flex; align-items: center;
+  justify-content: center; cursor: pointer;
+  transition: all var(--transition); position: relative; color: var(--text-2);
+}
+.icon-btn:hover { background: var(--border2); border-color: var(--border); color: var(--text-1); }
+.notif-dot {
+  position: absolute; top: 6px; right: 6px; width: 6px; height: 6px;
+  border-radius: 50%; background: var(--red); border: 1.5px solid var(--surface);
+}
+.avatar-btn {
+  width: 34px; height: 34px; border-radius: 50%;
+  background: linear-gradient(135deg, #6366F1, #8B5CF6);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 700; color: #fff; cursor: pointer;
+  box-shadow: 0 1px 6px rgba(99,102,241,.3);
+}
+
+/* ── PAGE ── */
+.page { padding: 22px 24px 48px; max-width: 1600px; margin: 0 auto; width: 100%; }
+
+/* ── PAGE HEADER ── */
+.page-header {
+  display: flex; justify-content: space-between; align-items: flex-end;
+  margin-bottom: 20px; gap: 16px; flex-wrap: wrap;
+}
+.page-header-left {}
+.page-eyebrow {
+  font-size: 10.5px; font-weight: 700; color: var(--text-3);
+  letter-spacing: 1px; text-transform: uppercase; margin-bottom: 5px;
+}
+.page-title {
+  font-size: 22px; font-weight: 800; color: var(--text-1); letter-spacing: -.5px;
+}
+.page-sub { font-size: 12.5px; color: var(--text-3); margin-top: 3px; }
+.page-header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+.ai-badge {
+  display: flex; align-items: center; gap: 5px;
+  padding: 6px 12px; background: var(--blue-lt);
+  border: 1px solid var(--blue-md); border-radius: 20px;
+  font-size: 11.5px; font-weight: 600; color: var(--blue);
+}
+.ai-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--blue); animation: blink 2s infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+/* ── BUTTONS ── */
+.btn {
+  padding: 7px 15px; border-radius: 8px; font-size: 13px;
+  font-weight: 600; cursor: pointer; display: inline-flex;
+  align-items: center; gap: 6px; transition: all var(--transition);
+  white-space: nowrap; border: 1px solid transparent;
+}
+.btn-ghost {
+  background: var(--surface); color: var(--text-2);
+  border-color: var(--border);
+}
+.btn-ghost:hover { background: var(--border2); color: var(--text-1); }
+.btn-primary {
+  background: var(--blue); color: #fff;
+  box-shadow: 0 2px 8px rgba(26,86,219,.25);
+}
+.btn-primary:hover { background: #1446C4; box-shadow: 0 4px 14px rgba(26,86,219,.35); }
+
+/* ── PERIOD + FILTER STRIP ── */
+.strip {
+  display: flex; align-items: center; gap: 8px;
+  margin-bottom: 20px; flex-wrap: wrap;
+}
+.period-pills { display: flex; gap: 3px; background: var(--surface); padding: 3px; border-radius: 9px; border: 1px solid var(--border); }
+.period-pill {
+  padding: 5px 12px; border-radius: 7px; font-size: 12.5px;
+  font-weight: 500; color: var(--text-2); cursor: pointer;
+  transition: all var(--transition);
+}
+.period-pill:hover { background: var(--border2); color: var(--text-1); }
+.period-pill.active {
+  background: var(--blue); color: #fff; font-weight: 700;
+  box-shadow: 0 1px 6px rgba(26,86,219,.25);
+}
+
+.filter-select {
+  padding: 6px 12px; border-radius: 8px; font-size: 12.5px;
+  font-weight: 500; color: var(--text-2);
+  background: var(--surface); border: 1px solid var(--border);
+  font-family: var(--font); cursor: pointer; outline: none;
+  transition: all var(--transition);
+}
+.filter-select:focus { border-color: var(--blue-md); box-shadow: 0 0 0 3px rgba(26,86,219,.1); }
+
+.strip-spacer { flex: 1; }
+.last-sync { font-size: 11.5px; color: var(--text-3); display: flex; align-items: center; gap: 5px; }
+.sync-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+
+/* ═══════════════════════════════════════════════
+   CARDS SYSTEM
+═══════════════════════════════════════════════ */
+.card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 20px 22px;
+  box-shadow: var(--shadow-sm);
+  transition: background var(--transition), border-color var(--transition), box-shadow var(--transition), transform var(--transition);
+}
+.card:hover { box-shadow: var(--shadow-md); }
+.card-header {
+  display: flex; justify-content: space-between; align-items: flex-start;
+  margin-bottom: 16px; gap: 12px;
+}
+.card-title { font-size: 13.5px; font-weight: 700; color: var(--text-1); letter-spacing: -.2px; }
+.card-sub { font-size: 11.5px; color: var(--text-3); margin-top: 2px; }
+
+/* ═══════════════════════════════════════════════
+   SKELETON SHIMMER
+═══════════════════════════════════════════════ */
+.skeleton {
+  background: linear-gradient(90deg, var(--border) 25%, var(--border2) 50%, var(--border) 75%);
+  background-size: 200% 100%; border-radius: 6px;
+  animation: shimmer 1.5s infinite;
+}
+@keyframes shimmer { from{background-position:200% 0} to{background-position:-200% 0} }
+
+/* ═══════════════════════════════════════════════
+   KPI GRID
+═══════════════════════════════════════════════ */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.kpi-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 18px 20px;
+  cursor: pointer; position: relative; overflow: hidden;
+  transition: all var(--transition);
+  opacity: 0; transform: translateY(16px);
+}
+.kpi-card.in { opacity: 1; transform: translateY(0); }
+.kpi-card:hover { box-shadow: var(--shadow-md); transform: translateY(-2px); }
+.kpi-card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+.kpi-card[data-color="blue"]::before   { background: linear-gradient(90deg, var(--blue), #60A5FA); }
+.kpi-card[data-color="green"]::before  { background: linear-gradient(90deg, var(--green), #34D399); }
+.kpi-card[data-color="amber"]::before  { background: linear-gradient(90deg, var(--amber), #FCD34D); }
+.kpi-card[data-color="violet"]::before { background: linear-gradient(90deg, var(--violet), #A78BFA); }
+.kpi-card[data-color="teal"]::before   { background: linear-gradient(90deg, var(--teal), #2DD4BF); }
+.kpi-card[data-color="red"]::before    { background: linear-gradient(90deg, var(--red), #F87171); }
+
+.kpi-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+.kpi-label { font-size: 10.5px; font-weight: 700; color: var(--text-3); text-transform: uppercase; letter-spacing: .7px; }
+.kpi-icon {
+  width: 32px; height: 32px; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center; font-size: 15px;
+}
+.kpi-icon[data-color="blue"]   { background: var(--blue-lt); }
+.kpi-icon[data-color="green"]  { background: var(--green-lt); }
+.kpi-icon[data-color="amber"]  { background: var(--amber-lt); }
+.kpi-icon[data-color="violet"] { background: var(--violet-lt); }
+.kpi-icon[data-color="teal"]   { background: var(--teal-lt); }
+.kpi-icon[data-color="red"]    { background: var(--red-lt); }
+
+.kpi-value {
+  font-size: 28px; font-weight: 800; color: var(--text-1);
+  letter-spacing: -1.2px; line-height: 1; font-family: var(--mono);
+  margin-bottom: 8px; transition: color .3s;
+}
+.kpi-footer { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.kpi-delta {
+  font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 20px;
+  display: flex; align-items: center; gap: 3px;
+}
+.kpi-delta.up   { color: var(--green); background: var(--green-lt); }
+.kpi-delta.down { color: var(--red);   background: var(--red-lt); }
+.kpi-period { font-size: 11.5px; color: var(--text-3); }
+
+/* Ring inside KPI */
+.kpi-ring-wrap { display: flex; align-items: flex-start; gap: 14px; }
+.kpi-ring { flex-shrink: 0; }
+
+/* ═══════════════════════════════════════════════
+   SECOND KPI ROW (small stats)
+═══════════════════════════════════════════════ */
+.kpi-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.kpi-mini {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 14px 18px;
+  transition: all var(--transition);
+  opacity: 0; transform: translateY(12px);
+}
+.kpi-mini.in { opacity: 1; transform: translateY(0); }
+.kpi-mini:hover { box-shadow: var(--shadow-sm); }
+.kpi-mini-label { font-size: 10.5px; font-weight: 700; color: var(--text-3); text-transform: uppercase; letter-spacing: .6px; margin-bottom: 6px; }
+.kpi-mini-val { font-size: 20px; font-weight: 800; color: var(--text-1); font-family: var(--mono); letter-spacing: -.5px; }
+.kpi-mini-sub { font-size: 11.5px; color: var(--text-3); margin-top: 4px; }
+
+/* ═══════════════════════════════════════════════
+   CHARTS GRID
+═══════════════════════════════════════════════ */
+.charts-grid {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.charts-grid-3 {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+/* SVG chart base */
+.chart-svg { display: block; width: 100%; overflow: visible; }
+.chart-tooltip {
+  position: fixed; z-index: 300;
+  background: var(--text-1); color: var(--surface);
+  padding: 9px 13px; border-radius: 9px; font-size: 12px; font-weight: 500;
+  pointer-events: none; opacity: 0; transition: opacity .15s;
+  box-shadow: var(--shadow-lg); min-width: 130px;
+  transform: translate(-50%, -120%);
+}
+.chart-tooltip.show { opacity: 1; }
+.ct-label { font-size: 11px; color: var(--text-3); margin-bottom: 4px; }
+.ct-val { font-size: 14px; font-weight: 700; font-family: var(--mono); }
+
+/* Legend */
+.chart-legend { display: flex; gap: 14px; flex-wrap: wrap; }
+.legend-item { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-2); }
+.legend-dot { width: 9px; height: 9px; border-radius: 3px; flex-shrink: 0; }
+
+/* Tab group */
+.tab-group { display: flex; gap: 2px; background: var(--bg); padding: 3px; border-radius: 7px; }
+.chart-tab {
+  padding: 4px 10px; border-radius: 5px; font-size: 12px; font-weight: 500;
+  color: var(--text-2); cursor: pointer; transition: all var(--transition);
+}
+.chart-tab:hover { color: var(--text-1); }
+.chart-tab.active {
+  background: var(--surface); color: var(--blue); font-weight: 700;
+  box-shadow: var(--shadow-sm);
+}
+
+/* ═══════════════════════════════════════════════
+   PROJECTS SECTION
+═══════════════════════════════════════════════ */
+.projects-table {
+  width: 100%; border-collapse: collapse; margin-top: 4px;
+}
+.projects-table th {
+  text-align: left; padding: 8px 12px;
+  font-size: 10.5px; font-weight: 700; color: var(--text-3);
+  text-transform: uppercase; letter-spacing: .6px;
+  border-bottom: 1px solid var(--border); white-space: nowrap;
+}
+.projects-table td {
+  padding: 11px 12px; font-size: 13px; color: var(--text-2);
+  border-bottom: 1px solid var(--border2); vertical-align: middle;
+}
+.projects-table tr:last-child td { border-bottom: none; }
+.projects-table tbody tr { transition: background var(--transition); }
+.projects-table tbody tr:hover { background: var(--border2); }
+
+.proj-name { font-weight: 600; color: var(--text-1); font-size: 13px; }
+.proj-prog-bar { width: 80px; height: 5px; background: var(--border); border-radius: 10px; overflow: hidden; }
+.proj-prog-fill { height: 100%; border-radius: 10px; transition: width .6s ease; }
+
+/* ═══════════════════════════════════════════════
+   EMPLOYEE TABLE
+═══════════════════════════════════════════════ */
+.emp-table-wrap { overflow-x: auto; }
+.emp-table {
+  width: 100%; border-collapse: collapse; min-width: 700px;
+}
+.emp-table th {
+  text-align: left; padding: 9px 16px;
+  font-size: 10.5px; font-weight: 700; color: var(--text-3);
+  text-transform: uppercase; letter-spacing: .6px;
+  background: var(--bg); border-bottom: 1px solid var(--border);
+  white-space: nowrap; cursor: pointer; user-select: none;
+}
+.emp-table th:hover { color: var(--text-1); }
+.emp-table td {
+  padding: 12px 16px; font-size: 13px; color: var(--text-2);
+  border-bottom: 1px solid var(--border2); vertical-align: middle;
+}
+.emp-table tr:last-child td { border-bottom: none; }
+.emp-table tbody tr { transition: background var(--transition); cursor: pointer; }
+.emp-table tbody tr:hover { background: var(--border2); }
+
+.emp-cell { display: flex; align-items: center; gap: 10px; }
+.emp-avatar {
+  width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 700; color: #fff;
+}
+.emp-name  { font-weight: 600; color: var(--text-1); font-size: 13px; }
+.emp-role  { font-size: 11.5px; color: var(--text-3); }
+
+.badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 9px; border-radius: 20px; font-size: 11px; font-weight: 600;
+}
+.badge-dot { width: 5px; height: 5px; border-radius: 50%; }
+.badge-active  { background: var(--green-lt); color: var(--green); }
+.badge-away    { background: var(--amber-lt); color: var(--amber); }
+.badge-offline { background: var(--border);   color: var(--text-3); }
+.badge-leave   { background: var(--red-lt);   color: var(--red); }
+
+.score-pill {
+  padding: 3px 8px; border-radius: 6px; font-size: 12px; font-weight: 700;
+  font-family: var(--mono);
+}
+.score-high   { background: var(--green-lt); color: var(--green); }
+.score-mid    { background: var(--amber-lt); color: var(--amber); }
+.score-low    { background: var(--red-lt);   color: var(--red); }
+
+.prog-bar { width: 70px; height: 5px; background: var(--border); border-radius: 10px; overflow: hidden; }
+.prog-fill { height: 100%; border-radius: 10px; background: var(--blue); }
+
+.table-footer {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 16px; border-top: 1px solid var(--border);
+  font-size: 12px; color: var(--text-3);
+}
+
+/* ── EMPTY STATE ── */
+.empty-state {
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: center; padding: 48px; color: var(--text-3); gap: 10px;
+}
+.empty-icon { font-size: 36px; }
+.empty-text { font-size: 14px; font-weight: 500; }
+.empty-sub  { font-size: 12.5px; }
+
+/* ═══════════════════════════════════════════════
+   CONTACT CENTER
+═══════════════════════════════════════════════ */
+.contact-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.cc-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 18px 20px;
+  transition: all var(--transition);
+}
+.cc-card:hover { box-shadow: var(--shadow-sm); }
+.cc-type { font-size: 10.5px; font-weight: 700; color: var(--text-3); text-transform: uppercase; letter-spacing: .7px; margin-bottom: 10px; }
+.cc-val  { font-size: 24px; font-weight: 800; color: var(--text-1); font-family: var(--mono); letter-spacing: -.8px; }
+.cc-sub  { font-size: 11.5px; color: var(--text-3); margin-top: 3px; margin-bottom: 12px; }
+.cc-sla  { font-size: 13px; font-weight: 700; color: var(--text-1); margin-bottom: 2px; }
+.cc-sla-label { font-size: 10.5px; color: var(--text-3); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 6px; }
+.sparkline { display: block; }
+
+/* ═══════════════════════════════════════════════
+   AI INSIGHTS
+═══════════════════════════════════════════════ */
+.insights-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.insight-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 18px 20px;
+  position: relative; cursor: pointer; overflow: hidden;
+  transition: all var(--transition);
+  opacity: 0; transform: translateY(10px);
+}
+.insight-card.in { opacity: 1; transform: translateY(0); }
+.insight-card:hover { box-shadow: var(--shadow-md); transform: translateY(-2px); }
+.insight-card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+}
+.insight-card[data-severity="positive"]::before { background: linear-gradient(90deg, var(--green), #34D399); }
+.insight-card[data-severity="warning"]::before  { background: linear-gradient(90deg, var(--amber), #FCD34D); }
+.insight-card[data-severity="critical"]::before { background: linear-gradient(90deg, var(--red),   #F87171); }
+.insight-card[data-severity="info"]::before     { background: linear-gradient(90deg, var(--blue),  #60A5FA); }
+
+.insight-head { display: flex; align-items: center; gap: 9px; margin-bottom: 10px; }
+.insight-icon {
+  width: 32px; height: 32px; border-radius: 8px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center; font-size: 15px;
+}
+.insight-label { font-size: 12.5px; font-weight: 700; }
+.insight-ai-tag {
+  margin-left: auto; font-size: 10px; font-weight: 700; padding: 2px 7px;
+  border-radius: 10px; background: var(--blue-lt); color: var(--blue);
+  border: 1px solid var(--blue-md);
+}
+.insight-msg { font-size: 13px; color: var(--text-2); line-height: 1.55; margin-bottom: 10px; }
+.insight-reason {
+  font-size: 11.5px; color: var(--text-3); background: var(--bg);
+  border-radius: 7px; padding: 7px 10px; margin-bottom: 12px;
+  border-left: 3px solid var(--border);
+}
+.insight-foot { display: flex; align-items: center; justify-content: space-between; }
+.insight-action { font-size: 12.5px; font-weight: 700; cursor: pointer; text-decoration: none; }
+.insight-conf { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-3); }
+.conf-bar { width: 44px; height: 4px; background: var(--border); border-radius: 10px; overflow: hidden; }
+.conf-fill { height: 100%; border-radius: 10px; }
+
+/* ═══════════════════════════════════════════════
+   MODAL
+═══════════════════════════════════════════════ */
+.modal-overlay {
+  position: fixed; inset: 0; z-index: 500;
+  background: rgba(13,27,42,.5); backdrop-filter: blur(4px);
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0; pointer-events: none; transition: opacity var(--transition);
+  padding: 16px;
+}
+.modal-overlay.show { opacity: 1; pointer-events: all; }
+.modal {
+  background: var(--surface); border-radius: 18px; padding: 28px;
+  max-width: 540px; width: 100%; box-shadow: var(--shadow-lg);
+  transform: translateY(20px) scale(.97);
+  transition: transform var(--transition);
+  max-height: 90vh; overflow-y: auto;
+}
+.modal-overlay.show .modal { transform: translateY(0) scale(1); }
+.modal-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; }
+.modal-title { font-size: 17px; font-weight: 800; color: var(--text-1); letter-spacing: -.4px; }
+.modal-sub { font-size: 12px; color: var(--text-3); margin-top: 3px; }
+.modal-close {
+  width: 30px; height: 30px; border-radius: 7px; background: var(--bg);
+  border: 1px solid var(--border); display: flex; align-items: center;
+  justify-content: center; cursor: pointer; font-size: 16px; color: var(--text-2);
+  flex-shrink: 0; transition: all var(--transition);
+}
+.modal-close:hover { background: var(--border2); }
+.modal-stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+.modal-stat {
+  background: var(--bg); border-radius: 10px; padding: 14px 16px;
+  border: 1px solid var(--border);
+}
+.modal-stat-label { font-size: 11px; color: var(--text-3); font-weight: 600; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 5px; }
+.modal-stat-val { font-size: 22px; font-weight: 800; color: var(--text-1); font-family: var(--mono); }
+.modal-trend-label { font-size: 13px; font-weight: 600; color: var(--text-2); margin-bottom: 10px; }
+
+/* ═══════════════════════════════════════════════
+   DARK MODE TOGGLE
+═══════════════════════════════════════════════ */
+.dark-toggle {
+  width: 42px; height: 24px; border-radius: 12px;
+  background: var(--border); border: 1px solid var(--border);
+  position: relative; cursor: pointer; transition: background var(--transition);
+  flex-shrink: 0;
+}
+.dark-toggle.on { background: var(--blue); border-color: var(--blue); }
+.dark-toggle-thumb {
+  position: absolute; top: 3px; left: 3px;
+  width: 16px; height: 16px; border-radius: 50%;
+  background: var(--surface); box-shadow: 0 1px 4px rgba(0,0,0,.2);
+  transition: transform var(--transition), background var(--transition);
+}
+.dark-toggle.on .dark-toggle-thumb { transform: translateX(18px); }
+
+/* ═══════════════════════════════════════════════
+   SECTION LABELS
+═══════════════════════════════════════════════ */
+.section-label {
+  font-size: 13px; font-weight: 700; color: var(--text-1);
+  margin-bottom: 10px; display: flex; align-items: center; gap: 8px;
+}
+.section-label-line { flex: 1; height: 1px; background: var(--border); }
+
+/* ═══════════════════════════════════════════════
+   ANIMATIONS
+═══════════════════════════════════════════════ */
+@keyframes fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+
+/* ═══════════════════════════════════════════════
+   RESPONSIVE
+═══════════════════════════════════════════════ */
+@media (max-width: 1200px) {
+  .kpi-grid        { grid-template-columns: repeat(2, 1fr); }
+  .kpi-grid-2      { grid-template-columns: repeat(2, 1fr); }
+  .charts-grid     { grid-template-columns: 1fr; }
+  .charts-grid-3   { grid-template-columns: 1fr 1fr; }
+  .contact-grid    { grid-template-columns: repeat(2, 1fr); }
+  .insights-grid   { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 768px) {
+  .page            { padding: 16px; }
+  .kpi-grid        { grid-template-columns: 1fr 1fr; }
+  .kpi-grid-2      { grid-template-columns: 1fr 1fr; }
+  .charts-grid-3   { grid-template-columns: 1fr; }
+  .contact-grid    { grid-template-columns: 1fr 1fr; }
+  .insights-grid   { grid-template-columns: 1fr; }
+  .nav-tabs        { display: none; }
+  .search-wrap     { display: none; }
+  .modal-stat-grid { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<!-- ─── LOADING ─── -->
+<div id="loading-overlay">
+  <div class="loader-logo">⚡</div>
+  <div class="loader-bar"><div class="loader-bar-fill"></div></div>
+  <div class="loader-text">Loading analytics engine…</div>
+</div>
+
+<!-- ─── TOOLTIP ─── -->
+<div class="chart-tooltip" id="tooltip">
+  <div class="ct-label" id="tt-label"></div>
+  <div class="ct-val"   id="tt-val"></div>
+</div>
+
+<!-- ─── MODAL ─── -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title" id="modal-title">KPI Detail</div>
+        <div class="modal-sub"  id="modal-sub">Detailed breakdown</div>
+      </div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-stat-grid" id="modal-stats"></div>
+    <div class="modal-trend-label">Trend (last 7 periods)</div>
+    <svg id="modal-chart" class="chart-svg" height="70" style="margin-bottom:16px"></svg>
+    <div id="modal-insights" style="font-size:13px;color:var(--text-2);line-height:1.6;background:var(--bg);padding:12px;border-radius:10px;border:1px solid var(--border)"></div>
+  </div>
+</div>
+
+<!-- ─── APP ─── -->
+<div class="app" id="app" style="opacity:0;transition:opacity .4s .1s">
+
+  <!-- NAVBAR -->
+  <nav class="navbar">
+    <a class="nav-logo" href="#">
+      <div class="nav-logo-mark">⚡</div>
+      <span class="nav-logo-name">Work<span>AI</span></span>
+    </a>
+    <div class="nav-tabs">
+      <button class="nav-tab active" onclick="switchTab(this,'overview')">Overview</button>
+      <button class="nav-tab" onclick="switchTab(this,'workforce')">Workforce</button>
+      <button class="nav-tab" onclick="switchTab(this,'projects')">Projects</button>
+      <button class="nav-tab" onclick="switchTab(this,'contact')">Contact Center</button>
+      <button class="nav-tab" onclick="switchTab(this,'reports')">Reports</button>
+    </div>
+    <div class="nav-spacer"></div>
+    <div class="nav-right">
+      <div class="search-wrap">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        <input class="search-input" id="emp-search" placeholder="Search employees…" oninput="filterEmployees(this.value)" />
+      </div>
+      <div class="dark-toggle" id="dark-toggle" onclick="toggleDark()"><div class="dark-toggle-thumb"></div></div>
+      <button class="icon-btn" onclick="exportJSON()" title="Export data">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+      </button>
+      <div class="icon-btn" style="position:relative">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <div class="notif-dot"></div>
+      </div>
+      <div class="avatar-btn">NK</div>
+    </div>
+  </nav>
+
+  <!-- PAGE -->
+  <main class="page">
+
+    <!-- PAGE HEADER -->
+    <div class="page-header">
+      <div class="page-header-left">
+        <div class="page-eyebrow">AI-Powered Analytics · Q2 2026</div>
+        <div class="page-title">HR Analytics Dashboard</div>
+        <div class="page-sub" id="page-sub">248 employees · Synced just now</div>
+      </div>
+      <div class="page-header-right">
+        <div class="ai-badge"><div class="ai-dot"></div> AI Engine Active</div>
+        <button class="btn btn-ghost" onclick="exportJSON()">↓ Export JSON</button>
+        <button class="btn btn-primary">+ Add Employee</button>
+      </div>
+    </div>
+
+    <!-- STRIP -->
+    <div class="strip">
+      <div class="period-pills">
+        <div class="period-pill active" onclick="setPeriod('7D',this)">7D</div>
+        <div class="period-pill" onclick="setPeriod('30D',this)">30D</div>
+        <div class="period-pill" onclick="setPeriod('90D',this)">90D</div>
+        <div class="period-pill" onclick="setPeriod('YTD',this)">YTD</div>
+      </div>
+      <select class="filter-select" id="dept-filter" onchange="filterDept(this.value)">
+        <option value="all">All Departments</option>
+        <option value="Engineering">Engineering</option>
+        <option value="Design">Design</option>
+        <option value="Analytics">Analytics</option>
+        <option value="Sales">Sales</option>
+        <option value="Operations">Operations</option>
+        <option value="Support">Support</option>
+      </select>
+      <select class="filter-select" id="region-filter" onchange="filterRegion(this.value)">
+        <option value="all">All Regions</option>
+        <option value="West">West Coast</option>
+        <option value="Midwest">Midwest</option>
+        <option value="Northeast">Northeast</option>
+        <option value="Southwest">Southwest</option>
+        <option value="Southeast">Southeast</option>
+      </select>
+      <div class="strip-spacer"></div>
+      <div class="last-sync"><div class="sync-dot"></div> Live · <span id="sync-time">just now</span></div>
+    </div>
+
+    <!-- KPI ROW 1 -->
+    <div class="section-label">Core Metrics <div class="section-label-line"></div></div>
+    <div class="kpi-grid" id="kpi-grid">
+      <!-- Injected by JS -->
+    </div>
+
+    <!-- KPI ROW 2 (secondary) -->
+    <div class="kpi-grid-2" id="kpi-grid-2"></div>
+
+    <!-- CHARTS ROW 1 -->
+    <div class="section-label">Trend Analysis <div class="section-label-line"></div></div>
+    <div class="charts-grid" style="margin-bottom:14px">
+      <!-- Area Chart -->
+      <div class="card" style="opacity:0;transform:translateY(12px);transition:all .45s .32s" id="chart-card-area">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Productivity Trend</div>
+            <div class="card-sub" id="area-sub">Daily team score vs. 70-pt benchmark</div>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center">
+            <div class="chart-legend">
+              <div class="legend-item"><div class="legend-dot" style="background:var(--blue)"></div>Score</div>
+              <div class="legend-item"><div class="legend-dot" style="background:var(--border);border:1px dashed var(--text-3)"></div>Target</div>
+            </div>
+            <div class="tab-group">
+              <div class="chart-tab active" onclick="setAreaTab('score',this)">Score</div>
+              <div class="chart-tab" onclick="setAreaTab('tasks',this)">Tasks</div>
+              <div class="chart-tab" onclick="setAreaTab('hours',this)">Hours</div>
+            </div>
+          </div>
+        </div>
+        <svg id="area-chart" class="chart-svg" height="190"></svg>
+        <div style="display:flex;gap:0;margin-top:14px;padding-top:12px;border-top:1px solid var(--border2)" id="area-stats"></div>
+      </div>
+
+      <!-- Donut -->
+      <div class="card" style="opacity:0;transform:translateY(12px);transition:all .45s .38s" id="chart-card-donut">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Employee Count by Status</div>
+            <div class="card-sub">248 total employees</div>
+          </div>
+          <div style="font-size:11px;font-weight:700;padding:3px 9px;background:var(--green-lt);color:var(--green);border-radius:20px" id="donut-summary"></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap">
+          <svg id="donut-chart" width="140" height="140" style="flex-shrink:0"></svg>
+          <div id="donut-legend" style="flex:1;min-width:120px;display:flex;flex-direction:column;gap:9px"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CHARTS ROW 2 -->
+    <div class="charts-grid-3">
+      <!-- Bar Chart -->
+      <div class="card" style="opacity:0;transform:translateY(12px);transition:all .45s .42s" id="chart-card-bar">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Employee Count by Dept.</div>
+            <div class="card-sub">Headcount distribution</div>
+          </div>
+        </div>
+        <svg id="bar-chart" class="chart-svg" height="170"></svg>
+      </div>
+
+      <!-- Salary Distribution -->
+      <div class="card" style="opacity:0;transform:translateY(12px);transition:all .45s .46s" id="chart-card-salary">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Employee Count by Salary</div>
+            <div class="card-sub">Band distribution across org</div>
+          </div>
+        </div>
+        <svg id="salary-chart" class="chart-svg" height="170"></svg>
+      </div>
+
+      <!-- Age Distribution -->
+      <div class="card" style="opacity:0;transform:translateY(12px);transition:all .45s .5s" id="chart-card-age">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Age Distribution</div>
+            <div class="card-sub">Workforce demographics</div>
+          </div>
+        </div>
+        <svg id="age-chart" class="chart-svg" height="170"></svg>
+      </div>
+    </div>
+
+    <!-- CONTACT CENTER -->
+    <div class="section-label">Contact Center Overview <div class="section-label-line"></div>
+      <span style="font-size:11px;font-weight:500;color:var(--text-3);margin-left:4px">Executive view · today</span>
+    </div>
+    <div class="contact-grid" id="contact-grid"></div>
+
+    <!-- PROJECTS -->
+    <div class="section-label" style="margin-top:4px">Project Portfolio <div class="section-label-line"></div></div>
+    <div class="card" style="margin-bottom:14px;opacity:0;transform:translateY(12px);transition:all .45s .54s" id="proj-card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Project Portfolio Management</div>
+          <div class="card-sub">Progress, issues, and milestone tracking</div>
+        </div>
+        <div style="display:flex;gap:6px">
+          <span style="font-size:11px;padding:3px 9px;border-radius:20px;background:var(--green-lt);color:var(--green);font-weight:700">4 on track</span>
+          <span style="font-size:11px;padding:3px 9px;border-radius:20px;background:var(--amber-lt);color:var(--amber);font-weight:700">2 at risk</span>
+        </div>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="projects-table" id="proj-table">
+          <thead>
+            <tr>
+              <th>Project</th><th>Lead</th><th>Status</th><th>Progress</th>
+              <th>Tasks Done</th><th>Issues</th><th>Due Date</th><th>Budget</th>
+            </tr>
+          </thead>
+          <tbody id="proj-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- EMPLOYEE TABLE -->
+    <div class="section-label">Employee Directory <div class="section-label-line"></div></div>
+    <div class="card" style="padding:0;overflow:hidden;margin-bottom:14px;opacity:0;transform:translateY(12px);transition:all .45s .58s" id="emp-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--border)">
+        <div>
+          <div class="card-title">Employee Activity</div>
+          <div class="card-sub" id="emp-count-label">Showing all employees</div>
+        </div>
+        <div style="display:flex;gap:6px">
+          <button class="btn btn-ghost" style="font-size:12px" onclick="sortEmployees()">⇅ Sort</button>
+          <button class="btn btn-ghost" style="font-size:12px">Filter ▾</button>
+        </div>
+      </div>
+      <div class="emp-table-wrap">
+        <table class="emp-table">
+          <thead>
+            <tr>
+              <th onclick="sortByCol('name')">Employee ⇅</th>
+              <th onclick="sortByCol('dept')">Department ⇅</th>
+              <th>Status</th>
+              <th onclick="sortByCol('score')">Score ⇅</th>
+              <th>Tasks</th>
+              <th>Progress</th>
+              <th onclick="sortByCol('tenure')">Tenure ⇅</th>
+              <th>Region</th>
+            </tr>
+          </thead>
+          <tbody id="emp-tbody"></tbody>
+        </table>
+        <div id="emp-empty" class="empty-state" style="display:none">
+          <div class="empty-icon">🔍</div>
+          <div class="empty-text">No employees found</div>
+          <div class="empty-sub">Try adjusting your search or filters</div>
+        </div>
+      </div>
+      <div class="table-footer">
+        <span id="emp-footer-count">Showing 0 of 0 employees</span>
+        <div style="display:flex;gap:6px">
+          <button class="btn btn-ghost" style="font-size:11px;padding:4px 10px" onclick="changePage(-1)">← Prev</button>
+          <span id="page-indicator" style="font-size:12px;display:flex;align-items:center;padding:0 8px;color:var(--text-2)">1 / 1</span>
+          <button class="btn btn-ghost" style="font-size:11px;padding:4px 10px" onclick="changePage(1)">Next →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI INSIGHTS -->
+    <div class="section-label">AI Insights <div class="section-label-line"></div>
+      <div style="display:flex;align-items:center;gap:5px;font-size:11px;font-weight:600;color:var(--blue);padding:3px 10px;background:var(--blue-lt);border:1px solid var(--blue-md);border-radius:20px;margin-left:4px">
+        <div class="ai-dot"></div><span id="insight-count">0</span> recommendations
+      </div>
+    </div>
+    <div class="insights-grid" id="insights-grid"></div>
+
+  </main>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════
+   MOCK DATA ENGINE
+═══════════════════════════════════════════════ */
+
+const COLORS = {
+  blue:'#1A56DB', green:'#059669', amber:'#D97706',
+  red:'#DC2626', violet:'#7C3AED', teal:'#0D9488',
+};
+const AVG_COLORS = ['#6366F1','#1A56DB','#0D9488','#D97706','#7C3AED','#E53935','#059669','#F59E0B'];
+
+// Trend data sets keyed by period and metric
+const TREND_DATA = {
+  '7D': {
+    score: [72,85,79,91,88,76,93],
+    tasks: [42,55,38,61,57,44,68],
+    hours: [7.2,8.1,6.8,8.4,7.9,6.1,8.6],
+    labels: ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
+  },
+  '30D': {
+    score: [68,71,74,73,78,80,76,82,85,84,88,90,87,91,89,92,88,85,83,87,90,93,91,88,86,89,92,94,91,93],
+    tasks: [35,40,44,41,48,52,49,55,58,57,62,65,61,66,63,68,64,60,57,62,66,70,67,63,60,64,68,72,69,71],
+    hours: [6.8,7.1,7.4,7.2,7.6,7.9,7.5,8.0,8.2,8.1,8.5,8.7,8.3,8.8,8.6,8.9,8.4,8.0,7.7,8.2,8.6,9.0,8.7,8.3,7.9,8.3,8.7,9.1,8.8,9.0],
+    labels: Array.from({length:30},(_,i)=>`D${i+1}`),
+  },
+  '90D': {
+    score: Array.from({length:13},(_,i)=>Math.round(68+i*2+Math.random()*5)),
+    tasks: Array.from({length:13},(_,i)=>Math.round(35+i*2.5+Math.random()*8)),
+    hours: Array.from({length:13},(_,i)=>+(6.5+i*0.15+Math.random()*0.5).toFixed(1)),
+    labels: ['Wk1','Wk2','Wk3','Wk4','Wk5','Wk6','Wk7','Wk8','Wk9','Wk10','Wk11','Wk12','Wk13'],
+  },
+  'YTD': {
+    score: [70,74,78,82,87,91],
+    tasks: [38,44,50,56,63,68],
+    hours: [7.0,7.3,7.6,7.9,8.2,8.6],
+    labels: ['Jan','Feb','Mar','Apr','May','Jun'],
+  },
+};
+
+const DEPT_DATA = [
+  {dept:'Engineering', count:68, color:'#1A56DB'},
+  {dept:'Sales',       count:52, color:'#059669'},
+  {dept:'Support',     count:44, color:'#0D9488'},
+  {dept:'Design',      count:32, color:'#7C3AED'},
+  {dept:'Analytics',   count:28, color:'#D97706'},
+  {dept:'Operations',  count:24, color:'#E53935'},
+];
+
+const SALARY_DATA = [
+  {band:'<40k',  count:18, color:'#94A3B8'},
+  {band:'40-60k',count:54, color:'#60A5FA'},
+  {band:'60-80k',count:72, color:'#1A56DB'},
+  {band:'80-100k',count:58,color:'#7C3AED'},
+  {band:'>100k', count:46, color:'#059669'},
+];
+
+const AGE_DATA = [
+  {band:'18-25', count:22, color:'#34D399'},
+  {band:'26-32', count:68, color:'#1A56DB'},
+  {band:'33-40', count:74, color:'#7C3AED'},
+  {band:'41-50', count:52, color:'#D97706'},
+  {band:'51-60', count:24, color:'#F87171'},
+  {band:'60+',   count:8,  color:'#94A3B8'},
+];
+
+const STATUS_DATA = [
+  {status:'Active',   count:182, color:'#059669'},
+  {status:'Away',     count:28,  color:'#D97706'},
+  {status:'On Leave', count:24,  color:'#DC2626'},
+  {status:'Remote',   count:14,  color:'#7C3AED'},
+];
+
+const KPI_DATA = [
+  {id:'headcount',   label:'Head Count',        value:'248',   unit:'',   icon:'👤', color:'blue',   delta:'+6',    dir:'up',   period:'vs last month', spark:[220,228,233,240,245,248]},
+  {id:'productivity',label:'Productivity Score', value:'87',    unit:'%',  icon:'⚡', color:'green',  delta:'+5.2%', dir:'up',   period:'vs last week',  spark:[78,82,80,85,84,88,87]},
+  {id:'diversity',   label:'Gender Diversity',   value:'63.5',  unit:'%',  icon:'⚖️', color:'violet', delta:'+1.2%', dir:'up',   period:'female ratio',   spark:[60,61,62,62,63,63,64]},
+  {id:'tasks',       label:'Tasks Completed',    value:'1,247', unit:'',   icon:'✅', color:'teal',   delta:'+12.8%',dir:'up',   period:'this week',      spark:[900,980,1050,1100,1180,1247]},
+];
+const KPI2_DATA = [
+  {label:'Absenteeism Rate',   value:'1.13%',   sub:'Per month average'},
+  {label:'Avg Employee Tenure',value:'4.6 yrs', sub:'Median 3.2 years'},
+  {label:'HR : Employee Ratio',value:'1 : 38',  sub:'Industry avg 1:45'},
+  {label:'Avg Employee Age',   value:'29 yrs',  sub:'Range 18–67'},
+];
+
+const PROJECTS = [
+  {name:'Atlas Platform Rebuild', lead:'Marcus W.', status:'On Track',  pct:78, tasks:'42/54', issues:2, due:'Jun 15',budget:'$420k'},
+  {name:'AI Insights Engine',     lead:'Priya N.',  status:'On Track',  pct:61, tasks:'31/51', issues:1, due:'Jul 30',budget:'$280k'},
+  {name:'Mobile App v3.0',        lead:'Aria C.',   status:'At Risk',   pct:43, tasks:'24/56', issues:5, due:'May 31',budget:'$150k'},
+  {name:'Data Warehouse Migration',lead:'James L.', status:'On Track',  pct:88, tasks:'53/60', issues:0, due:'Jun 01',budget:'$310k'},
+  {name:'Customer Portal',        lead:'Sofia T.',  status:'At Risk',   pct:29, tasks:'15/52', issues:7, due:'May 28',budget:'$90k'},
+  {name:'Security Compliance Q2', lead:'Daniel P.', status:'Completed', pct:100,tasks:'44/44', issues:0, due:'Apr 30',budget:'$75k'},
+];
+
+const CONTACT_DATA = [
+  {type:'Calls',       volume:'26,666', sub:'↑ 12.4% vs yesterday', sla:'78.3%', sla_label:'Service Level',
+   spark:[65,70,72,68,74,76,78], drivers:['Mobile App Query 29.8%','Account Question 18.2%','Billing Issue 13.3%','Other 38.7%'], color:'#1A56DB'},
+  {type:'Chats',       volume:'8,088',  sub:'↑ 6.1% vs yesterday',  sla:'85.6%', sla_label:'Service Level',
+   spark:[78,80,82,81,84,85,86], drivers:['Mobile App Query 26.1%','Account Question 18.2%','Tech Support 11.2%','Other 44.5%'], color:'#059669'},
+  {type:'Emails',      volume:'20,184', sub:'↓ 3.2% vs yesterday',  sla:'91.5%', sla_label:'Response Rate',
+   spark:[88,89,90,89,91,91,92], drivers:['General Complaint 17.9%','Account Question 11.2%','Mobile App Query 11.1%','Other 59.8%'], color:'#7C3AED'},
+  {type:'Escalations', volume:'1,842',  sub:'↑ 0.8% vs yesterday',  sla:'94.2%', sla_label:'Resolution Rate',
+   spark:[91,92,93,92,93,94,94], drivers:['Unresolved Billing 31.2%','Tech Issue 22.4%','Repeat Contact 18.7%','Other 27.7%'], color:'#D97706'},
+];
+
+// Generate employee data
+function randInt(a,b){return Math.floor(Math.random()*(b-a+1))+a;}
+const NAMES = ['Aria Chen','Marcus Webb','Priya Nair','James Liu','Sofia Torres','Daniel Park','Emma Walsh','Liam Patel','Noah Kim','Olivia Martinez','Ethan Singh','Ava Johnson','Lucas Brown','Mia Davis','Aiden Wilson','Harper Taylor','Elijah Anderson','Evelyn Thomas','Mason Jackson','Abigail White','Logan Harris','Emily Martin','Jackson Thompson','Charlotte Garcia','Aiden Martinez','Amelia Robinson','Carter Clark','Isabella Rodriguez','Jayden Lewis','Luna Lee'];
+const DEPTS = ['Engineering','Design','Analytics','Sales','Operations','Support'];
+const REGIONS = ['West','Midwest','Northeast','Southwest','Southeast'];
+const STATUSES = ['active','active','active','active','away','offline','leave'];
+const STATUS_LABELS = {active:'Active',away:'Away',offline:'Offline',leave:'On Leave'};
+
+let ALL_EMPLOYEES = NAMES.map((name,i) => ({
+  id: i+1,
+  name,
+  avatar: name.split(' ').map(n=>n[0]).join('').slice(0,2),
+  color: AVG_COLORS[i % AVG_COLORS.length],
+  dept: DEPTS[i % DEPTS.length],
+  region: REGIONS[i % REGIONS.length],
+  status: STATUSES[i % STATUSES.length],
+  score: randInt(68,99),
+  tasks: `${randInt(8,28)}/${randInt(28,40)}`,
+  progress: randInt(55,99),
+  tenure: +(Math.random()*8+0.5).toFixed(1),
+  role: ['Lead','Sr.','Jr.','Principal','Staff'][i%5] + ' ' + ['Engineer','Designer','Analyst','Manager','Specialist'][i%5],
+}));
+
+let filteredEmployees = [...ALL_EMPLOYEES];
+let currentPage = 1;
+const PAGE_SIZE = 8;
+let sortCol = null, sortAsc = true;
+let currentPeriod = '7D';
+let currentAreaTab = 'score';
+let isDark = false;
+
+/* ═══════════════════════════════════════════════
+   RENDERING HELPERS
+═══════════════════════════════════════════════ */
+function svgEl(tag, attrs={}) {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  Object.entries(attrs).forEach(([k,v]) => el.setAttribute(k,v));
+  return el;
+}
+
+function showTooltip(e, label, val) {
+  const tt = document.getElementById('tooltip');
+  document.getElementById('tt-label').textContent = label;
+  document.getElementById('tt-val').textContent = val;
+  tt.style.left = e.clientX + 'px';
+  tt.style.top  = e.clientY + 'px';
+  tt.classList.add('show');
+}
+function hideTooltip() { document.getElementById('tooltip').classList.remove('show'); }
+
+/* ── AREA / LINE CHART ── */
+function drawAreaChart(canvasId, data, labels, targetVal, color='#1A56DB') {
+  const svg = document.getElementById(canvasId);
+  svg.innerHTML = '';
+  const W = svg.parentElement.clientWidth || 600;
+  const H = 190, PAD = {t:10, r:12, b:28, l:36};
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('width', W);
+
+  const min = Math.min(...data) - 5, max = Math.max(...data) + 5;
+  const xScale = i => PAD.l + (i/(data.length-1))*(W-PAD.l-PAD.r);
+  const yScale = v => PAD.t + (1-(v-min)/(max-min))*(H-PAD.t-PAD.b);
+
+  // Grid lines
+  [0,.25,.5,.75,1].forEach(f => {
+    const y = PAD.t + f*(H-PAD.t-PAD.b);
+    const val = Math.round(max - f*(max-min));
+    const l = svgEl('line',{x1:PAD.l,y1:y,x2:W-PAD.r,y2:y,stroke:'var(--border)',
+      'stroke-width':'1','stroke-dasharray':'4 4'});
+    svg.appendChild(l);
+    const t = svgEl('text',{x:PAD.l-5,y:y+4,'text-anchor':'end',fill:'var(--text-3)',
+      'font-size':'10','font-family':'var(--mono)'});
+    t.textContent = val;
+    svg.appendChild(t);
+  });
+
+  // Target line
+  const ty = yScale(targetVal);
+  const tline = svgEl('line',{x1:PAD.l,y1:ty,x2:W-PAD.r,y2:ty,stroke:'#94A3B8',
+    'stroke-width':'1.5','stroke-dasharray':'6 4'});
+  svg.appendChild(tline);
+
+  // Gradient
+  const defs = svgEl('defs');
+  const grad = svgEl('linearGradient',{id:'areaGrad'+canvasId,x1:'0',y1:'0',x2:'0',y2:'1'});
+  const s1 = svgEl('stop',{offset:'0%', 'stop-color':color, 'stop-opacity':'0.25'});
+  const s2 = svgEl('stop',{offset:'100%','stop-color':color, 'stop-opacity':'0'});
+  grad.appendChild(s1); grad.appendChild(s2); defs.appendChild(grad);
+  svg.appendChild(defs);
+
+  // Area
+  const pts = data.map((_,i)=>`${xScale(i)},${yScale(data[i])}`).join(' ');
+  const areaPath = `M ${xScale(0)},${H-PAD.b} L ${data.map((_,i)=>`${xScale(i)},${yScale(data[i])}`).join(' L ')} L ${xScale(data.length-1)},${H-PAD.b} Z`;
+  const area = svgEl('path',{d:areaPath, fill:`url(#areaGrad${canvasId})`, stroke:'none'});
+  svg.appendChild(area);
+
+  // Line
+  const linePath = 'M ' + data.map((_,i)=>`${xScale(i)},${yScale(data[i])}`).join(' L ');
+  const line = svgEl('path',{d:linePath, fill:'none', stroke:color, 'stroke-width':'2.5',
+    'stroke-linecap':'round', 'stroke-linejoin':'round'});
+  svg.appendChild(line);
+
+  // X labels + dots
+  const step = Math.ceil(labels.length / 8);
+  data.forEach((v,i) => {
+    const x = xScale(i), y = yScale(v);
+    // Invisible hit area
+    const hit = svgEl('circle',{cx:x,cy:y,r:'12',fill:'transparent',cursor:'pointer'});
+    hit.addEventListener('mousemove',e=>showTooltip(e, labels[i], v + (currentAreaTab==='hours'?'h':'%')));
+    hit.addEventListener('mouseleave',hideTooltip);
+    svg.appendChild(hit);
+    // Visible dot
+    const dot = svgEl('circle',{cx:x,cy:y,r:'3.5',fill:color,stroke:'var(--surface)','stroke-width':'2'});
+    svg.appendChild(dot);
+    // X label
+    if (i % step === 0 || i === data.length-1) {
+      const t = svgEl('text',{x:x,y:H-6,'text-anchor':'middle',fill:'var(--text-3)',
+        'font-size':'10','font-family':'var(--font)'});
+      t.textContent = labels[i];
+      svg.appendChild(t);
+    }
+  });
+}
+
+/* ── BAR CHART ── */
+function drawBarChart(canvasId, data, labelKey, valKey, colorKey) {
+  const svg = document.getElementById(canvasId);
+  svg.innerHTML = '';
+  const W = svg.parentElement.clientWidth || 320;
+  const H = 170, PAD = {t:8, r:12, b:28, l:8};
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('width', W);
+
+  const max = Math.max(...data.map(d=>d[valKey]));
+  const barW = Math.floor((W - PAD.l - PAD.r) / data.length) - 6;
+
+  data.forEach((d,i) => {
+    const x = PAD.l + i * ((W-PAD.l-PAD.r)/data.length);
+    const barH = ((d[valKey]/max) * (H-PAD.t-PAD.b));
+    const y = H - PAD.b - barH;
+    const color = d[colorKey] || COLORS.blue;
+
+    const rect = svgEl('rect',{x:x+3,y,width:barW,height:barH,rx:'5',
+      fill:color,opacity:'0.85',cursor:'pointer',style:'transition:opacity .15s'});
+    rect.addEventListener('mousemove',e=>showTooltip(e, d[labelKey], d[valKey]));
+    rect.addEventListener('mouseleave',hideTooltip);
+    rect.addEventListener('mouseenter',()=>rect.setAttribute('opacity','1'));
+    rect.addEventListener('mouseleave',()=>rect.setAttribute('opacity','0.85'));
+    svg.appendChild(rect);
+
+    // Value label
+    const vt = svgEl('text',{x:x+3+barW/2, y:y-4, 'text-anchor':'middle',
+      fill:'var(--text-2)','font-size':'10','font-weight':'600','font-family':'var(--mono)'});
+    vt.textContent = d[valKey];
+    svg.appendChild(vt);
+
+    // X label
+    const lt = svgEl('text',{x:x+3+barW/2, y:H-6, 'text-anchor':'middle',
+      fill:'var(--text-3)','font-size':'9','font-family':'var(--font)'});
+    lt.textContent = d[labelKey].length > 7 ? d[labelKey].slice(0,6)+'…' : d[labelKey];
+    svg.appendChild(lt);
+  });
+}
+
+/* ── DONUT CHART ── */
+function drawDonut(canvasId, data, total, cx=70, cy=70, outerR=60, innerR=40) {
+  const svg = document.getElementById(canvasId);
+  svg.innerHTML = '';
+  let angle = -Math.PI/2;
+
+  data.forEach(d => {
+    const slice = (d.count/total) * 2 * Math.PI;
+    const x1 = cx + outerR * Math.cos(angle);
+    const y1 = cy + outerR * Math.sin(angle);
+    const x2 = cx + outerR * Math.cos(angle+slice);
+    const y2 = cy + outerR * Math.sin(angle+slice);
+    const ix1 = cx + innerR * Math.cos(angle);
+    const iy1 = cy + innerR * Math.sin(angle);
+    const ix2 = cx + innerR * Math.cos(angle+slice);
+    const iy2 = cy + innerR * Math.sin(angle+slice);
+    const lg = slice > Math.PI ? 1 : 0;
+
+    const path = svgEl('path',{
+      d:`M ${ix1} ${iy1} L ${x1} ${y1} A ${outerR} ${outerR} 0 ${lg} 1 ${x2} ${y2} L ${ix2} ${iy2} A ${innerR} ${innerR} 0 ${lg} 0 ${ix1} ${iy1} Z`,
+      fill:d.color, cursor:'pointer', style:'transition:opacity .15s',opacity:'0.9'
+    });
+    const label = `${d.status||d.name}: ${d.count} (${Math.round(d.count/total*100)}%)`;
+    path.addEventListener('mousemove',e=>showTooltip(e,d.status||d.name,`${d.count} · ${Math.round(d.count/total*100)}%`));
+    path.addEventListener('mouseleave',hideTooltip);
+    path.addEventListener('mouseenter',()=>path.setAttribute('opacity','1'));
+    path.addEventListener('mouseleave',()=>path.setAttribute('opacity','0.9'));
+    svg.appendChild(path);
+    angle += slice;
+  });
+
+  // Center text
+  const ct = svgEl('text',{x:cx,y:cy-6,'text-anchor':'middle','dominant-baseline':'auto',
+    fill:'var(--text-1)','font-size':'18','font-weight':'800','font-family':'var(--mono)'});
+  ct.textContent = total;
+  svg.appendChild(ct);
+  const cs = svgEl('text',{x:cx,y:cy+12,'text-anchor':'middle',
+    fill:'var(--text-3)','font-size':'10','font-family':'var(--font)'});
+  cs.textContent = 'employees';
+  svg.appendChild(cs);
+}
+
+/* ── SPARKLINE ── */
+function drawSparkline(canvasId, data, color, h=40, w=100) {
+  const svg = document.getElementById(canvasId);
+  if (!svg) return;
+  svg.innerHTML = '';
+  svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
+  svg.setAttribute('width',w); svg.setAttribute('height',h);
+  const min = Math.min(...data), max = Math.max(...data);
+  const xs = i => (i/(data.length-1))*w;
+  const ys = v => h - ((v-min)/(max-min||1))*(h-4)-2;
+  const d = 'M '+data.map((_,i)=>`${xs(i)},${ys(data[i])}`).join(' L ');
+  const p = document.createElementNS('http://www.w3.org/2000/svg','path');
+  p.setAttribute('d',d);
+  p.setAttribute('fill','none'); p.setAttribute('stroke',color);
+  p.setAttribute('stroke-width','2'); p.setAttribute('stroke-linecap','round');
+  svg.appendChild(p);
+}
+
+/* ── MODAL MINI CHART ── */
+function drawModalChart(data, color='#1A56DB') {
+  const svg = document.getElementById('modal-chart');
+  svg.innerHTML = '';
+  const W = svg.parentElement.clientWidth || 480;
+  const H = 70, PAD = {t:5,r:8,b:5,l:8};
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  svg.setAttribute('width',W);
+  const min=Math.min(...data)-2, max=Math.max(...data)+2;
+  const xs=i=>PAD.l+(i/(data.length-1))*(W-PAD.l-PAD.r);
+  const ys=v=>PAD.t+(1-(v-min)/(max-min))*(H-PAD.t-PAD.b);
+
+  const defs=svgEl('defs');
+  const g=svgEl('linearGradient',{id:'mg',x1:'0',y1:'0',x2:'0',y2:'1'});
+  g.appendChild(svgEl('stop',{offset:'0%','stop-color':color,'stop-opacity':'0.2'}));
+  g.appendChild(svgEl('stop',{offset:'100%','stop-color':color,'stop-opacity':'0'}));
+  defs.appendChild(g); svg.appendChild(defs);
+
+  const ap=`M ${xs(0)},${H-PAD.b} L ${data.map((_,i)=>`${xs(i)},${ys(data[i])}`).join(' L ')} L ${xs(data.length-1)},${H-PAD.b} Z`;
+  svg.appendChild(svgEl('path',{d:ap,fill:'url(#mg)',stroke:'none'}));
+  const lp='M '+data.map((_,i)=>`${xs(i)},${ys(data[i])}`).join(' L ');
+  svg.appendChild(svgEl('path',{d:lp,fill:'none',stroke:color,'stroke-width':'2','stroke-linecap':'round'}));
+}
+
+/* ═══════════════════════════════════════════════
+   BUILD KPI CARDS
+═══════════════════════════════════════════════ */
+function buildKPICards() {
+  const grid = document.getElementById('kpi-grid');
+  grid.innerHTML = '';
+  KPI_DATA.forEach((k,i) => {
+    const div = document.createElement('div');
+    div.className = 'kpi-card';
+    div.dataset.color = k.color;
+    div.style.transitionDelay = `${i*60}ms`;
+    div.innerHTML = `
+      <div class="kpi-head">
+        <div class="kpi-label">${k.label}</div>
+        <div class="kpi-icon" data-color="${k.color}">${k.icon}</div>
+      </div>
+      <div class="kpi-value" id="kpi-val-${k.id}">${k.value}<span style="font-size:14px;color:var(--text-3);font-family:var(--font)">${k.unit}</span></div>
+      <div class="kpi-footer">
+        <span class="kpi-delta ${k.dir}">${k.dir==='up'?'▲':'▼'} ${k.delta}</span>
+        <span class="kpi-period">${k.period}</span>
+      </div>
+    `;
+    div.addEventListener('click', () => openModal(k));
+    grid.appendChild(div);
+    requestAnimationFrame(() => requestAnimationFrame(() => div.classList.add('in')));
+  });
+
+  const grid2 = document.getElementById('kpi-grid-2');
+  grid2.innerHTML = '';
+  KPI2_DATA.forEach((k,i) => {
+    const div = document.createElement('div');
+    div.className = 'kpi-mini';
+    div.style.transitionDelay = `${240+i*50}ms`;
+    div.innerHTML = `
+      <div class="kpi-mini-label">${k.label}</div>
+      <div class="kpi-mini-val">${k.value}</div>
+      <div class="kpi-mini-sub">${k.sub}</div>
+    `;
+    grid2.appendChild(div);
+    requestAnimationFrame(() => requestAnimationFrame(() => div.classList.add('in')));
+  });
+}
+
+/* ═══════════════════════════════════════════════
+   BUILD CHARTS
+═══════════════════════════════════════════════ */
+function buildAreaChart() {
+  const d = TREND_DATA[currentPeriod];
+  const vals = d[currentAreaTab];
+  const target = currentAreaTab==='score'?70 : currentAreaTab==='tasks'?40 : 7;
+  drawAreaChart('area-chart', vals, d.labels, target, COLORS.blue);
+
+  // Mini stats
+  const min=Math.min(...vals), max=Math.max(...vals), avg=(vals.reduce((a,b)=>a+b,0)/vals.length);
+  const last=vals[vals.length-1], prev=vals[vals.length-2];
+  const pct=prev?((last-prev)/prev*100).toFixed(1):0;
+  const suffix = currentAreaTab==='hours'?'h':currentAreaTab==='score'?'pts':'';
+  document.getElementById('area-stats').innerHTML = [
+    ['Peak',`${max}${suffix}`],['Low',`${min}${suffix}`],
+    ['Avg',`${avg.toFixed(1)}${suffix}`],['Trend',`${pct>0?'↑':'↓'} ${Math.abs(pct)}%`]
+  ].map(([l,v])=>`
+    <div style="flex:1;padding-left:16px;border-left:1px solid var(--border2);">
+      <div style="font-size:10.5px;font-weight:700;color:var(--text-3);text-transform:uppercase;letter-spacing:.5px">${l}</div>
+      <div style="font-size:14px;font-weight:800;color:var(--text-1);font-family:var(--mono);margin-top:3px">${v}</div>
+    </div>`).join('').replace('border-left:1px solid var(--border2);','');
+}
+
+function buildDonut() {
+  const total = STATUS_DATA.reduce((a,d)=>a+d.count,0);
+  drawDonut('donut-chart', STATUS_DATA, total);
+  document.getElementById('donut-summary').textContent = `${STATUS_DATA[0].count} Active`;
+
+  const leg = document.getElementById('donut-legend');
+  leg.innerHTML = STATUS_DATA.map(d=>`
+    <div style="display:flex;align-items:center;justify-content:space-between">
+      <div style="display:flex;align-items:center;gap:7px">
+        <div style="width:9px;height:9px;border-radius:3px;background:${d.color};flex-shrink:0"></div>
+        <span style="font-size:13px;color:var(--text-2)">${d.status}</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <div style="width:55px;height:4px;background:var(--border);border-radius:10px;overflow:hidden">
+          <div style="width:${Math.round(d.count/total*100)}%;height:100%;background:${d.color};border-radius:10px"></div>
+        </div>
+        <span style="font-size:12px;font-weight:700;color:var(--text-1);font-family:var(--mono);width:26px">${d.count}</span>
+      </div>
+    </div>`).join('');
+}
+
+function buildBarCharts() {
+  drawBarChart('bar-chart',    DEPT_DATA,   'dept',   'count', 'color');
+  drawBarChart('salary-chart', SALARY_DATA, 'band',   'count', 'color');
+  drawBarChart('age-chart',    AGE_DATA,    'band',   'count', 'color');
+}
+
+/* ═══════════════════════════════════════════════
+   CONTACT CENTER
+═══════════════════════════════════════════════ */
+function buildContactCards() {
+  const grid = document.getElementById('contact-grid');
+  grid.innerHTML = '';
+  CONTACT_DATA.forEach((cc,i) => {
+    const id = `spark-${i}`;
+    const div = document.createElement('div');
+    div.className = 'cc-card';
+    div.style.animation = `fadeUp .4s ${.52+i*.07}s both`;
+    div.innerHTML = `
+      <div class="cc-type">${cc.type}</div>
+      <div class="cc-val" style="color:${cc.color}">${cc.volume}</div>
+      <div class="cc-sub">${cc.sub}</div>
+      <svg id="${id}" class="sparkline" style="display:block;margin-bottom:12px" height="36"></svg>
+      <div class="cc-sla-label">Service Level</div>
+      <div class="cc-sla">${cc.sla}</div>
+      <div style="margin-top:8px;font-size:10.5px;color:var(--text-3);font-weight:600;text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px">Top Drivers</div>
+      ${cc.drivers.slice(0,3).map(d=>`<div style="font-size:12px;color:var(--text-2);padding:3px 0;border-bottom:1px solid var(--border2)">${d}</div>`).join('')}
+    `;
+    grid.appendChild(div);
+    requestAnimationFrame(()=>drawSparkline(id, cc.spark, cc.color, 36, 120));
+  });
+}
+
+/* ═══════════════════════════════════════════════
+   PROJECTS
+═══════════════════════════════════════════════ */
+function buildProjects() {
+  const statusColors = {'On Track':'green','At Risk':'amber','Completed':'blue'};
+  const tbody = document.getElementById('proj-tbody');
+  tbody.innerHTML = PROJECTS.map(p=>{
+    const sc = statusColors[p.status] || 'blue';
+    const fillColor = sc==='green'?COLORS.green : sc==='amber'?COLORS.amber : COLORS.blue;
+    return `<tr>
+      <td><span class="proj-name">${p.name}</span></td>
+      <td style="color:var(--text-2)">${p.lead}</td>
+      <td><span class="badge badge-${p.status==='On Track'?'active':p.status==='At Risk'?'away':'offline'}">
+        <span class="badge-dot" style="background:${fillColor}"></span>${p.status}</span></td>
+      <td>
+        <div style="display:flex;align-items:center;gap:8px">
+          <div class="proj-prog-bar"><div class="proj-prog-fill" style="width:${p.pct}%;background:${fillColor}"></div></div>
+          <span style="font-size:12px;font-family:var(--mono);color:var(--text-2)">${p.pct}%</span>
+        </div>
+      </td>
+      <td style="font-family:var(--mono);font-size:12px">${p.tasks}</td>
+      <td>${p.issues>0?`<span style="color:var(--red);font-weight:700;font-size:12px">${p.issues} open</span>`:`<span style="color:var(--green);font-size:12px">None</span>`}</td>
+      <td style="color:var(--text-2)">${p.due}</td>
+      <td style="font-family:var(--mono);font-size:12px;color:var(--text-2)">${p.budget}</td>
+    </tr>`;
+  }).join('');
+}
+
+/* ═══════════════════════════════════════════════
+   EMPLOYEE TABLE
+═══════════════════════════════════════════════ */
+function renderEmployeeTable() {
+  const tbody = document.getElementById('emp-tbody');
+  const empty = document.getElementById('emp-empty');
+  const total = filteredEmployees.length;
+  const start = (currentPage-1)*PAGE_SIZE;
+  const page  = filteredEmployees.slice(start, start+PAGE_SIZE);
+
+  document.getElementById('emp-footer-count').textContent =
+    `Showing ${Math.min(start+1,total)}–${Math.min(start+PAGE_SIZE,total)} of ${total} employees`;
+  document.getElementById('emp-count-label').textContent =
+    `Showing ${total} of ${ALL_EMPLOYEES.length} employees`;
+  const totalPages = Math.max(1, Math.ceil(total/PAGE_SIZE));
+  document.getElementById('page-indicator').textContent = `${currentPage} / ${totalPages}`;
+
+  if (page.length === 0) {
+    tbody.innerHTML = '';
+    empty.style.display = 'flex';
+    return;
+  }
+  empty.style.display = 'none';
+
+  const scoreClass = s => s>=90?'score-high':s>=78?'score-mid':'score-low';
+  const statusBadge = st => ({
+    active:'<span class="badge badge-active"><span class="badge-dot" style="background:var(--green)"></span>Active</span>',
+    away:'<span class="badge badge-away"><span class="badge-dot" style="background:var(--amber)"></span>Away</span>',
+    offline:'<span class="badge badge-offline"><span class="badge-dot" style="background:var(--text-3)"></span>Offline</span>',
+    leave:'<span class="badge badge-leave"><span class="badge-dot" style="background:var(--red)"></span>On Leave</span>',
+  }[st]);
+
+  tbody.innerHTML = page.map(e=>`
+    <tr onclick="openEmpModal(${e.id})">
+      <td>
+        <div class="emp-cell">
+          <div class="emp-avatar" style="background:${e.color}">${e.avatar}</div>
+          <div><div class="emp-name">${e.name}</div><div class="emp-role">${e.role}</div></div>
+        </div>
+      </td>
+      <td>${e.dept}</td>
+      <td>${statusBadge(e.status)}</td>
+      <td><span class="score-pill ${scoreClass(e.score)}">${e.score}</span></td>
+      <td style="font-family:var(--mono);font-size:12px">${e.tasks}</td>
+      <td>
+        <div style="display:flex;align-items:center;gap:6px">
+          <div class="prog-bar"><div class="prog-fill" style="width:${e.progress}%"></div></div>
+          <span style="font-size:11px;color:var(--text-3);font-family:var(--mono)">${e.progress}%</span>
+        </div>
+      </td>
+      <td style="font-family:var(--mono);font-size:12px">${e.tenure}y</td>
+      <td style="font-size:12px;color:var(--text-2)">${e.region}</td>
+    </tr>`).join('');
+}
+
+function filterEmployees(q) {
+  const dept   = document.getElementById('dept-filter').value;
+  const region = document.getElementById('region-filter').value;
+  q = q.toLowerCase();
+  filteredEmployees = ALL_EMPLOYEES.filter(e => {
+    const matchSearch = !q || e.name.toLowerCase().includes(q) || e.dept.toLowerCase().includes(q) || e.role.toLowerCase().includes(q);
+    const matchDept   = dept==='all'   || e.dept===dept;
+    const matchRegion = region==='all' || e.region===region;
+    return matchSearch && matchDept && matchRegion;
+  });
+  currentPage = 1;
+  renderEmployeeTable();
+}
+
+function filterDept(v)   { filterEmployees(document.getElementById('emp-search').value); }
+function filterRegion(v) { filterEmployees(document.getElementById('emp-search').value); }
+
+function changePage(dir) {
+  const total = Math.ceil(filteredEmployees.length/PAGE_SIZE);
+  currentPage = Math.max(1, Math.min(total, currentPage+dir));
+  renderEmployeeTable();
+}
+
+function sortByCol(col) {
+  if (sortCol===col) sortAsc=!sortAsc;
+  else { sortCol=col; sortAsc=true; }
+  filteredEmployees.sort((a,b)=>{
+    let va=a[col], vb=b[col];
+    if (typeof va==='string') va=va.toLowerCase(), vb=vb.toLowerCase();
+    return sortAsc ? (va>vb?1:-1) : (va<vb?1:-1);
+  });
+  renderEmployeeTable();
+}
+function sortEmployees() { sortByCol('score'); }
+
+/* ═══════════════════════════════════════════════
+   AI INSIGHTS ENGINE
+═══════════════════════════════════════════════ */
+function generateInsights() {
+  const d = TREND_DATA[currentPeriod];
+  const scores = d.score;
+  const last3 = scores.slice(-3);
+  const insights = [];
+
+  // Rule 1: 3-day drop
+  if (last3[0]>last3[1] && last3[1]>last3[2]) {
+    insights.push({
+      severity:'critical', icon:'🔻', label:'Productivity Declining',
+      color: COLORS.red, bg:'var(--red-lt)',
+      msg:`Team productivity has declined for 3 consecutive periods (${last3[0]}→${last3[1]}→${last3[2]}). Immediate review recommended.`,
+      reason:`Rule triggered: 3 consecutive drops in productivity score detected across selected period.`,
+      action:'Schedule Review →', conf:94,
+    });
+  }
+
+  // Rule 2: +10% tasks
+  const tasks = d.tasks;
+  const taskChange = ((tasks[tasks.length-1]-tasks[0])/tasks[0]*100);
+  if (taskChange > 10) {
+    insights.push({
+      severity:'positive', icon:'🚀', label:'Task Velocity Up',
+      color: COLORS.green, bg:'var(--green-lt)',
+      msg:`Task completion rate increased ${taskChange.toFixed(1)}% over the period. Engineering and Design teams are leading output growth.`,
+      reason:`Rule triggered: Task completion growth >10% from period start to end.`,
+      action:'View Breakdown →', conf:91,
+    });
+  }
+
+  // Rule 3: Region risk
+  const riskRegion = {name:'Southeast', score:74};
+  if (riskRegion.score < 75) {
+    insights.push({
+      severity:'warning', icon:'⚠️', label:'Regional Risk Flagged',
+      color: COLORS.amber, bg:'var(--amber-lt)',
+      msg:`${riskRegion.name} region productivity score is ${riskRegion.score} — below the 75-point threshold for 3 consecutive weeks. Leadership review advised before Q2 close.`,
+      reason:`Rule triggered: Region score < 75 for 3+ consecutive periods.`,
+      action:'View Region →', conf:88,
+    });
+  }
+
+  // Rule 4: Always show smart suggestion
+  const peakScore = Math.max(...scores);
+  insights.push({
+    severity:'info', icon:'💡', label:'AI Recommendation',
+    color: COLORS.blue, bg:'var(--blue-lt)',
+    msg:`Based on ${currentPeriod} patterns, peak productivity occurs on ${d.labels[scores.indexOf(peakScore)]}. Consider scheduling high-complexity work at this time.`,
+    reason:`Pattern analysis: Identified peak performance window from historical score data.`,
+    action:'Apply Insight →', conf:83,
+  });
+
+  document.getElementById('insight-count').textContent = insights.length;
+
+  const grid = document.getElementById('insights-grid');
+  grid.innerHTML = '';
+  insights.forEach((ins,i)=>{
+    const card = document.createElement('div');
+    card.className = 'insight-card';
+    card.dataset.severity = ins.severity;
+    card.style.transitionDelay = `${i*80}ms`;
+    card.innerHTML = `
+      <div class="insight-head">
+        <div class="insight-icon" style="background:${ins.bg}">${ins.icon}</div>
+        <div class="insight-label" style="color:${ins.color}">${ins.label}</div>
+        <span class="insight-ai-tag">AI ✦</span>
+      </div>
+      <p class="insight-msg">${ins.msg}</p>
+      <div class="insight-reason">💬 Why this? ${ins.reason}</div>
+      <div class="insight-foot">
+        <a class="insight-action" style="color:${ins.color}">${ins.action}</a>
+        <div class="insight-conf">
+          Confidence
+          <div class="conf-bar"><div class="conf-fill" style="width:${ins.conf}%;background:${ins.color}"></div></div>
+          <span style="font-family:var(--mono);font-weight:700;color:var(--text-2)">${ins.conf}%</span>
+        </div>
+      </div>
+    `;
+    grid.appendChild(card);
+    requestAnimationFrame(()=>requestAnimationFrame(()=>card.classList.add('in')));
+  });
+}
+
+/* ═══════════════════════════════════════════════
+   MODALS
+═══════════════════════════════════════════════ */
+function openModal(kpi) {
+  document.getElementById('modal-title').textContent = kpi.label;
+  document.getElementById('modal-sub').textContent = `Detailed view · ${currentPeriod} period`;
+  document.getElementById('modal-stats').innerHTML = `
+    <div class="modal-stat"><div class="modal-stat-label">Current</div><div class="modal-stat-val">${kpi.value}${kpi.unit}</div></div>
+    <div class="modal-stat"><div class="modal-stat-label">Change</div><div class="modal-stat-val" style="color:${kpi.dir==='up'?'var(--green)':'var(--red)'}">${kpi.dir==='up'?'↑':'↓'} ${kpi.delta}</div></div>
+    <div class="modal-stat"><div class="modal-stat-label">Period</div><div class="modal-stat-val" style="font-size:14px">${kpi.period}</div></div>
+    <div class="modal-stat"><div class="modal-stat-label">Trend</div><div class="modal-stat-val" style="font-size:14px">${kpi.dir==='up'?'📈 Upward':'📉 Downward'}</div></div>
+  `;
+  drawModalChart(kpi.spark, COLORS[kpi.color]||COLORS.blue);
+  document.getElementById('modal-insights').innerHTML = `<strong>AI Analysis:</strong> ${kpi.label} is currently at <strong>${kpi.value}${kpi.unit}</strong>, showing a ${kpi.delta} change. Based on current trajectory, expect continued ${kpi.dir==='up'?'growth':'decline'} over the next 2 weeks unless intervention occurs.`;
+  document.getElementById('modal-overlay').classList.add('show');
+}
+
+function openEmpModal(id) {
+  const e = ALL_EMPLOYEES.find(emp=>emp.id===id);
+  if (!e) return;
+  document.getElementById('modal-title').textContent = e.name;
+  document.getElementById('modal-sub').textContent = `${e.role} · ${e.dept}`;
+  document.getElementById('modal-stats').innerHTML = `
+    <div class="modal-stat"><div class="modal-stat-label">Score</div><div class="modal-stat-val">${e.score}</div></div>
+    <div class="modal-stat"><div class="modal-stat-label">Tasks</div><div class="modal-stat-val" style="font-size:16px">${e.tasks}</div></div>
+    <div class="modal-stat"><div class="modal-stat-label">Tenure</div><div class="modal-stat-val" style="font-size:16px">${e.tenure}y</div></div>
+    <div class="modal-stat"><div class="modal-stat-label">Region</div><div class="modal-stat-val" style="font-size:16px">${e.region}</div></div>
+  `;
+  const spark = Array.from({length:7},()=>randInt(e.score-12,e.score+5));
+  drawModalChart(spark, e.color);
+  document.getElementById('modal-insights').innerHTML = `<strong>Employee Snapshot:</strong> ${e.name} is ${e.status==='active'?'currently active':'currently '+e.status} with a productivity score of <strong>${e.score}</strong>. Task completion is at <strong>${e.progress}%</strong>. ${e.score>=90?'Top performer — on track for recognition.':e.score>=78?'Performing at expected level.':'May need additional support or workload review.'}`;
+  document.getElementById('modal-overlay').classList.add('show');
+}
+
+function closeModal() { document.getElementById('modal-overlay').classList.remove('show'); }
+document.getElementById('modal-overlay').addEventListener('click', e => {
+  if (e.target === e.currentTarget) closeModal();
+});
+
+/* ═══════════════════════════════════════════════
+   PERIOD / TABS / FILTERS
+═══════════════════════════════════════════════ */
+function setPeriod(p, el) {
+  currentPeriod = p;
+  document.querySelectorAll('.period-pill').forEach(x=>x.classList.remove('active'));
+  el.classList.add('active');
+  animateChartUpdate();
+}
+
+function setAreaTab(tab, el) {
+  currentAreaTab = tab;
+  document.querySelectorAll('.chart-tab').forEach(x=>x.classList.remove('active'));
+  el.classList.add('active');
+  buildAreaChart();
+}
+
+function animateChartUpdate() {
+  buildAreaChart();
+  generateInsights();
+}
+
+function switchTab(el, tab) {
+  document.querySelectorAll('.nav-tab').forEach(x=>x.classList.remove('active'));
+  el.classList.add('active');
+}
+
+/* ═══════════════════════════════════════════════
+   DARK MODE
+═══════════════════════════════════════════════ */
+function toggleDark() {
+  isDark = !isDark;
+  document.documentElement.setAttribute('data-theme', isDark?'dark':'light');
+  document.getElementById('dark-toggle').classList.toggle('on', isDark);
+  setTimeout(()=>{ buildBarCharts(); buildAreaChart(); buildDonut(); }, 50);
+}
+
+/* ═══════════════════════════════════════════════
+   EXPORT
+═══════════════════════════════════════════════ */
+function exportJSON() {
+  const data = {
+    exported_at: new Date().toISOString(),
+    period: currentPeriod,
+    kpis: KPI_DATA,
+    employees: filteredEmployees,
+    projects: PROJECTS,
+    contact_center: CONTACT_DATA,
+    trends: TREND_DATA[currentPeriod],
+  };
+  const blob = new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href=url; a.download=`workAI-export-${currentPeriod}-${Date.now()}.json`;
+  a.click(); URL.revokeObjectURL(url);
+}
+
+/* ═══════════════════════════════════════════════
+   SYNC TIMER
+═══════════════════════════════════════════════ */
+function startSyncTimer() {
+  let secs = 0;
+  setInterval(()=>{
+    secs++;
+    const el = document.getElementById('sync-time');
+    if (!el) return;
+    if (secs < 60) el.textContent = `${secs}s ago`;
+    else el.textContent = `${Math.floor(secs/60)}m ago`;
+  }, 1000);
+}
+
+/* ═══════════════════════════════════════════════
+   REVEAL ANIMATION
+═══════════════════════════════════════════════ */
+function revealCards() {
+  const cards = document.querySelectorAll('[id^="chart-card-"], #proj-card, #emp-card');
+  cards.forEach((c,i)=>{
+    setTimeout(()=>{ c.style.opacity='1'; c.style.transform='none'; }, 300+i*60);
+  });
+}
+
+/* ═══════════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════════ */
+function init() {
+  buildKPICards();
+  buildContactCards();
+  buildProjects();
+  renderEmployeeTable();
+  generateInsights();
+
+  // Charts need DOM width, so delay slightly
+  setTimeout(()=>{
+    buildAreaChart();
+    buildDonut();
+    buildBarCharts();
+    revealCards();
+  }, 100);
+
+  startSyncTimer();
+
+  // Handle resize
+  let resizeTimer;
+  window.addEventListener('resize', ()=>{
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(()=>{ buildAreaChart(); buildBarCharts(); }, 200);
+  });
+}
+
+// Simulate API loading
+window.addEventListener('DOMContentLoaded', ()=>{
+  const overlay = document.getElementById('loading-overlay');
+  const app = document.getElementById('app');
+
+  setTimeout(()=>{
+    overlay.classList.add('hidden');
+    app.style.opacity = '1';
+    setTimeout(()=>{ overlay.style.display='none'; }, 500);
+    init();
+  }, 1800);
+});
+</script>
+</body>
+</html>
